@@ -1,9 +1,9 @@
 import { computed } from 'vue';
-import type { Limb } from '../shared/types';
+import type { Limb, Move } from '../shared/types';
 import { holdAt, routes, useWall } from '../features/wall';
-import { balance, useLimbs } from '../features/limbs';
+import { balance, limbs as limbOrder, useLimbs } from '../features/limbs';
 import { useStamina } from '../features/stamina';
-import { useActions } from '../features/actions';
+import { adviseMoves, useActions } from '../features/actions';
 import { useRecords } from '../features/records';
 
 export function useChallenge() {
@@ -17,7 +17,17 @@ export function useChallenge() {
     const frame = records.frame.value;
     return frame ? (frame.failure ? frame.before : frame.next) : limbs.contacts.value;
   });
-  const shownBalance = computed(() => balance(shownRoute.value, shownContacts.value));
+  const shownBalance = computed(() => balance(shownRoute.value, shownContacts.value, undefined, stamina.remaining.value));
+  const allAdvice = computed(() => adviseMoves(wall.route.value, limbs.contacts.value, stamina.remaining.value));
+  const advice = computed(() => allAdvice.value.slice(0, 4));
+  const limbBest = computed(() => Object.fromEntries(limbOrder.map(limb => {
+    const best = allAdvice.value.find(item => item.move.limb === limb) ?? null;
+    return [limb, best];
+  })) as Record<Limb, (typeof allAdvice.value)[number] | null>);
+  const limbMargins = computed(() => Object.fromEntries(limbOrder.map(limb => [
+    limb,
+    limbBest.value[limb]?.margin ?? null,
+  ])) as Record<Limb, number | null>);
   const targetMark = computed(() => {
     const target = records.frame.value?.move.target ?? actions.target.value;
     return target ? holdAt(shownRoute.value, target) : null;
@@ -39,6 +49,11 @@ export function useChallenge() {
     limbs.selected.value = limb;
     actions.target.value = null;
   }
+  function chooseMove(move: Move) {
+    if (locked.value) return;
+    limbs.selected.value = move.limb;
+    actions.target.value = move.target;
+  }
   function execute() {
     if (locked.value) return;
     const move = actions.execute();
@@ -52,6 +67,6 @@ export function useChallenge() {
 
   return {
     ...wall, ...limbs, ...stamina, ...actions, ...records, shownRoute, shownContacts, shownBalance,
-    shownStates, targetMark, locked, start, chooseLimb, execute, chooseHold: actions.choose,
+    shownStates, advice, limbBest, limbMargins, targetMark, locked, start, chooseLimb, chooseMove, execute, chooseHold: actions.choose,
   };
 }

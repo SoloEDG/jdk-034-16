@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, X } from 'lucide-vue-next';
+import { ChevronLeft, ChevronRight, TriangleAlert, X } from 'lucide-vue-next';
 import type { Attempt, MoveRecord } from '../../../shared/types';
-import { limbNames } from '../../limbs';
+import { ForceDiagram, limbNames } from '../../limbs';
 import { failures } from '../../actions';
 
 defineProps<{ attempt: Attempt; frame: MoveRecord; step: number }>();
@@ -21,9 +21,24 @@ defineEmits<{ jump: [index: number]; close: [] }>();
     <dl class="action-data">
       <div><dt>{{ limbNames[frame.move.limb] }}</dt><dd>{{ frame.before[frame.move.limb] }} → {{ frame.move.target }}</dd></div>
       <div><dt>体力变化</dt><dd>{{ frame.energyBefore }} → {{ frame.energyAfter }}</dd></div>
-      <div><dt>离点支撑余量</dt><dd>{{ frame.support.margin }}</dd></div>
-      <div><dt>落点支撑余量</dt><dd>{{ frame.landing.margin }}</dd></div>
+      <div><dt>离点 / 落点余量</dt><dd>{{ frame.support.margin }} / {{ frame.landing.margin }}</dd></div>
     </dl>
-    <p v-if="frame.failure" class="action-warning" role="status">{{ failures[frame.failure] }}</p>
+
+    <div v-if="frame.conflict" class="conflict-box" data-testid="conflict-direction"
+      :data-conflict-direction="frame.conflict.direction" :data-direction="frame.conflict.direction">
+      <TriangleAlert :size="15" />
+      <div><b>冲突方向：{{ frame.conflict.label }}</b><p>{{ frame.conflict.detail }}</p></div>
+    </div>
+    <p v-else-if="frame.failure" class="action-warning" role="status">{{ failures[frame.failure] }}</p>
+
+    <div class="review-diagrams" aria-label="离点与落点力图" data-testid="failure-force-diagrams">
+      <ForceDiagram
+        :balance="frame.forceDiagrams?.departure.balance ?? frame.support"
+        :title="frame.forceDiagrams?.departure.title ?? '离点力图'" compact />
+      <ForceDiagram
+        :balance="frame.forceDiagrams?.landing.balance ?? frame.landing"
+        :title="frame.forceDiagrams?.landing.title ?? '落点力图'" compact />
+    </div>
+    <p class="saved-note">力图与分配编号已写入本步挑战记录。</p>
   </section>
 </template>

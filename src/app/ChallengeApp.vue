@@ -4,14 +4,14 @@ import { Activity, ChevronRight, Mountain, Target } from 'lucide-vue-next';
 import { RouteList, WallBoard } from '../features/wall';
 import { ClimberPose, LimbControls, limbNames } from '../features/limbs';
 import { StaminaGauge } from '../features/stamina';
-import { ActionPanel } from '../features/actions';
+import { ActionPanel, MoveAdvisor } from '../features/actions';
 import { AttemptList, AttemptReview } from '../features/records';
 import { useChallenge } from './useChallenge';
 
 const {
   routeId, shownRoute, shownContacts, selected, shownStates, shownBalance, targetMark, locked,
   remaining, max, preview, result, target, moves, attempts, active, frame, step, stored,
-  start, chooseLimb, chooseHold, execute, open, close, jump,
+  advice, limbBest, chooseMove, start, chooseLimb, chooseHold, execute, open, close, jump,
 } = useChallenge();
 const caption = computed(() => active.value ? '历史记录 · 第 ' + (step.value + 1) + ' 步'
   : result.value === 'success' ? '完攀 · ' + moves.value.length + ' 步'
@@ -42,8 +42,14 @@ const caption = computed(() => active.value ? '历史记录 · 第 ' + (step.val
         </div>
         <template v-else>
           <StaminaGauge :remaining="remaining" :max="max" :pending="preview?.cost ?? 0" />
-          <div class="balance-line"><span><Activity :size="15" /> 当前支撑</span><b>{{ shownBalance.margin }} 余量</b></div>
-          <LimbControls :contacts="shownContacts" :selected="selected" :locked="locked" @choose="chooseLimb" />
+          <div class="balance-line">
+            <span><Activity :size="15" /> 当前方向受力</span>
+            <b :class="{ 'margin-bad': !shownBalance.feasible }">
+              {{ shownBalance.feasible ? shownBalance.margin + ' 余量' : shownBalance.conflict?.label }}
+            </b>
+          </div>
+          <LimbControls :contacts="shownContacts" :selected="selected" :locked="locked" :best="limbBest" @choose="chooseLimb" />
+          <MoveAdvisor :advice="advice" :disabled="locked" @choose="chooseMove" />
           <ActionPanel :preview="preview" :invalid-target="Boolean(target && !preview)" :locked="locked" @execute="execute" />
           <button v-if="result" class="review-button" @click="attempts[0] && open(attempts[0])">回看本次挑战 <ChevronRight :size="16" /></button>
         </template>
